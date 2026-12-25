@@ -1,0 +1,10 @@
+{
+  "name": "scoundrel-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Scoundrel en el navegador: juego de cartas roguelike para un jugador según las reglas originales de Zach Gage y Kurt Bieg.",
+  "scripts": {
+    "start": "python3 -m http.server 8765",
+    "test": "node tests/engine.test.js"
+  }
+}

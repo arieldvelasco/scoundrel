@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Scoundrel: juego de cartas roguelike para un solo jugador. Juega en el navegador siguiendo las reglas originales de Zach Gage y Kurt Bieg.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#79ae3d">
+  <title>Scoundrel — juego de cartas roguelike para un jugador</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='4' width='44' height='56' rx='6' fill='%23fffdf7' stroke='%23151515' stroke-width='4'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Georgia,serif' font-size='34' fill='%23151515'%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
+  <script>
+    /* Aplica el tema antes de pintar para evitar un destello del tema incorrecto. */
+    (function () {
+      try {
+        var stored = localStorage.getItem('scoundrel-web.theme.v1');
+        var theme = (stored === 'light' || stored === 'dark')
+          ? stored
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+      } catch (err) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/engine.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#roomZone">Saltar a la Habitación</a>
+
+  <div class="app" id="app">
+    <header class="masthead">
+      <div class="masthead-copy">
+        <p class="eyebrow">Zach Gage y Kurt Bieg · 2011 · versión 1.0</p>
+        <h1 class="title"><em class="title-name">Scoundrel</em></h1>
+        <p class="title-tail">Juego de cartas roguelike para un jugador</p>
+        <p class="subtitle">Tú contra las 44 cartas de la Mazmorra. Empiezas con 20 de Salud: elige bien qué tres cartas resuelves en cada Habitación… o evítala y confía en sacar mejores cartas.</p>
+      </div>
+      <div class="masthead-actions">
+        <button class="btn theme-toggle" id="themeToggle" type="button" aria-label="Cambiar a tema oscuro" title="Cambiar a tema oscuro">
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+        </button>
+        <button class="btn" id="rulesBtn" type="button">Reglas</button>
+        <button class="btn btn-ink" id="newGameBtn" type="button">Nueva partida</button>
+      </div>
+    </header>
+
+    <section class="hud" aria-label="Resumen de la partida">
+      <div class="hud-health">
+        <div class="hud-health-head">
+          <span class="hud-label" id="healthLabel">Salud</span>
+          <span class="health-numbers" aria-live="off"><strong id="healthValue">20</strong><span class="health-max"> / 20</span></span>
+        </div>
+        <div class="health-bar" id="healthBar" role="progressbar" aria-labelledby="healthLabel" aria-valuemin="0" aria-valuemax="20" aria-valuenow="20" data-level="ok">
+          <span class="health-fill" id="healthFill"></span>
+        </div>
+        <span class="health-delta" id="healthDelta" aria-hidden="true"></span>
+      </div>
+      <dl class="hud-stats">
+        <div class="hud-stat">
+          <dt>Turno</dt>
+          <dd id="turnValue">1</dd>
+        </div>
+        <div class="hud-stat">
+          <dt>Mazmorra</dt>
+          <dd id="deckValue">44</dd>
+        </div>
+        <div class="hud-stat">
+          <dt>Descartes</dt>
+          <dd id="discardValue">0</dd>
+        </div>
+        <div class="hud-stat">
+          <dt>Récord</dt>
+          <dd id="bestValue">—</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="message-bar" id="messageBar" data-kind="info" role="status" aria-live="polite" aria-atomic="true">
+      <span class="message-turn" id="messageTurn">T1</span>
+      <p id="messageText">Turno 1 · Elige una carta de la Habitación.</p>
+    </section>
+
+    <main>
+      <section class="board" id="board" aria-label="Mesa de juego">
+        <div class="zone zone-room" id="roomZone">
+          <h2 class="zone-title zone-title--room">Habitación</h2>
+          <div class="room-cards" id="roomCards" role="group" aria-label="Cartas de la Habitación"></div>
+          <p class="room-hint" id="roomHint"></p>
+        </div>
+
+        <div class="zone zone-deck">
+          <div class="pile pile--deck" id="deckPile" role="img" aria-label="Mazmorra: 44 cartas boca abajo"></div>
+          <div class="zone-label">Mazmorra <span class="zone-count" id="deckCount">44</span></div>
+        </div>
+
+        <div class="zone zone-discard">
+          <button class="pile pile--discard" id="discardPile" type="button" aria-label="Ver las cartas descartadas">
+            <span class="pile-empty" aria-hidden="true"></span>
+          </button>
+          <div class="zone-label">Descartes <span class="zone-count" id="discardCount">0</span></div>
+        </div>
+
+        <div class="zone zone-weapon">
+          <div class="weapon-card" id="weaponSlot"></div>
+          <div class="weapon-copy">
+            <h2 class="zone-title zone-title--weapon">Arma equipada</h2>
+            <p class="weapon-status" id="weaponStatus">Ninguna.</p>
+          </div>
+        </div>
+
+        <div class="zone zone-slain">
+          <div class="slain-head">
+            <h2 class="zone-title zone-title--slain">Monstruos abatidos por esta arma</h2>
+            <span class="slain-count" id="slainCount" aria-label="Monstruos abatidos">0</span>
+          </div>
+          <div class="slain-cards" id="slainCards"></div>
+        </div>
+      </section>
+
+      <div class="action-row">
+        <button class="btn btn-primary btn-avoid" id="avoidBtn" type="button">Evitar Habitación</button>
+        <p class="avoid-hint" id="avoidHint"></p>
+      </div>
+
+      <div class="lower-grid">
+        <section class="panel log-panel" aria-labelledby="logTitle">
+          <div class="panel-head">
+            <h2 id="logTitle">Registro de la partida</h2>
+            <span class="panel-meta" id="logCount"></span>
+          </div>
+          <ol class="log-list" id="logList" tabindex="0" aria-label="Acontecimientos de la partida, del más reciente al más antiguo"></ol>
+        </section>
+
+        <aside class="panel legend-panel" aria-labelledby="legendTitle">
+          <div class="panel-head">
+            <h2 id="legendTitle">Leyenda rápida</h2>
+          </div>
+          <ul class="legend-list">
+            <li>
+              <span class="legend-chip legend-chip--monster" aria-hidden="true">♣ ♠</span>
+              <div>
+                <strong>Monstruos</strong>
+                <p>Su valor es el daño que recibes. Valores: 2–10, J=11, Q=12, K=13, A=14.</p>
+              </div>
+            </li>
+            <li>
+              <span class="legend-chip legend-chip--weapon" aria-hidden="true">♦</span>
+              <div>
+                <strong>Armas · diamantes del 2 al 10</strong>
+                <p>Al elegirla debes equiparla. Absorbe su valor de cada golpe y, tras abatir a un monstruo, solo sirve contra monstruos de valor menor o igual.</p>
+              </div>
+            </li>
+            <li>
+              <span class="legend-chip legend-chip--potion" aria-hidden="true">♥</span>
+              <div>
+                <strong>Pociones de Salud · corazones del 2 al 10</strong>
+                <p>Recuperan su valor sin pasar de 20. Solo una por turno: la segunda se descarta sin efecto.</p>
+              </div>
+            </li>
+          </ul>
+          <button class="btn btn-small" id="rulesBtn2" type="button">Ver todas las reglas</button>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <p>Reglas originales de <em>Scoundrel</em> (v1.0, 15 de agosto de 2011) de Zach Gage y Kurt Bieg. Adaptación web no oficial en español. <a href="docs/Scoundrel_es.pdf" target="_blank" rel="noopener">Reglamento traducido (PDF)</a></p>
+      <p class="footer-note">La partida y tu preferencia de tema se guardan en este navegador.</p>
+    </footer>
+  </div>
+
+  <!-- Combate -->
+  <dialog class="dialog combat-dialog" id="combatDialog" aria-labelledby="combatTitle" aria-describedby="combatIntro">
+    <div class="dialog-top">
+      <span class="dialog-kicker">Combate</span>
+      <h2 id="combatTitle">Monstruo</h2>
+      <p class="dialog-lead" id="combatIntro"></p>
+    </div>
+    <div class="combat-options">
+      <button class="fight-option" id="fightBare" type="button">
+        <span class="fight-icon" aria-hidden="true">✊</span>
+        <span class="fight-copy">
+          <strong>Con las manos desnudas</strong>
+          <span class="fight-detail" id="bareDetail"></span>
+        </span>
+      </button>
+      <button class="fight-option" id="fightWeapon" type="button">
+        <span class="fight-icon fight-icon--weapon" aria-hidden="true">♦</span>
+        <span class="fight-copy">
+          <strong id="fightWeaponTitle">Con tu arma</strong>
+          <span class="fight-detail" id="weaponDetail"></span>
+        </span>
+      </button>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn btn-small" id="combatCancel" type="button">Cancelar y elegir otra carta</button>
+    </div>
+  </dialog>
+
+  <!-- Reglas -->
+  <dialog class="dialog rules-dialog" id="rulesDialog" aria-labelledby="rulesTitle">
+    <div class="dialog-top">
+      <span class="dialog-kicker">Reglamento</span>
+      <h2 id="rulesTitle" tabindex="-1">Cómo se juega a Scoundrel</h2>
+      <p class="dialog-lead">Resumen fiel de las reglas originales de Zach Gage y Kurt Bieg (v1.0, 2011).</p>
+    </div>
+    <div class="rules-body">
+      <h3>Objetivo y preparación</h3>
+      <ul>
+        <li>Usa una baraja estándar de 52 cartas. Retira los comodines, las <strong>figuras rojas</strong> (J, Q y K de corazones y diamantes) y los <strong>ases rojos</strong> (A de corazones y diamantes). Quedan <strong>44 cartas</strong>.</li>
+        <li><strong>26 monstruos</strong>: todos los tréboles ♣ y picas ♠, del 2 al As.</li>
+        <li><strong>9 armas</strong>: los diamantes ♦ del 2 al 10.</li>
+        <li><strong>9 pociones de salud</strong>: los corazones ♥ del 2 al 10.</li>
+        <li>Baraja las 44 cartas y colócalas boca abajo: esa pila es la <strong>Mazmorra</strong>. Empiezas con <strong>20 de Salud</strong> (máximo 20).</li>
+      </ul>
+      <p>Valores: del 2 al 10 valen su número; <strong>J = 11</strong>, <strong>Q = 12</strong>, <strong>K = 13</strong> y <strong>A = 14</strong>. Solo los monstruos llegan a J, Q, K y A.</p>
+
+      <h3>El turno y la Habitación</h3>
+      <ol>
+        <li>Voltea cartas de la parte superior de la Mazmorra, una a una, hasta tener <strong>4 cartas boca arriba</strong> frente a ti. Esas cuatro cartas forman la <strong>Habitación</strong>.</li>
+        <li>Antes de resolver ninguna carta puedes <strong>evitar la Habitación</strong>: las cuatro cartas van juntas al fondo de la Mazmorra y se reparte una Habitación nueva. Puedes evitarla tantas veces como quieras, pero <strong>nunca dos Habitaciones seguidas</strong>.</li>
+        <li>Si no la evitas, resuelve <strong>3 de las 4 cartas</strong>, una a una y en el orden que quieras. La cuarta carta se queda boca arriba y pasa a la siguiente Habitación (se le añaden 3 cartas nuevas).</li>
+        <li>Cuando la Mazmorra no puede completar una Habitación de 4 cartas, se juega la <strong>Habitación final</strong> con las cartas que queden: no se puede evitar y debes resolverlas todas; el límite de 3 no se aplica.</li>
+      </ol>
+
+      <h3>Monstruos ♣ ♠</h3>
+      <ul>
+        <li><strong>A manos desnudas:</strong> restas su valor completo de tu Salud y el monstruo va al montón de descartes.</li>
+        <li><strong>Con tu arma equipada:</strong> colocas el monstruo sobre el arma, restas el valor del arma al del monstruo y la diferencia (nunca menos de 0) es el daño que recibes. El monstruo queda abatido por esa arma.</li>
+      </ul>
+
+      <h3>Armas ♦</h3>
+      <ul>
+        <li>Elegir un arma es <strong>vinculante</strong>: debes equiparla y descartar tu arma anterior junto con todos los monstruos que hubiera abatido.</li>
+        <li>Un arma recién equipada puede atacar a cualquier monstruo. Pero en cuanto ha abatido a un monstruo, <strong>solo puede usarse contra monstruos de valor menor o igual</strong> que el último que abatió. Si un monstruo supera ese umbral, deberás luchar a manos desnudas (el arma sigue equipada).</li>
+        <li>Ejemplo: tu 5♦ abate a una Reina (12). Después podrá atacar a cualquier monstruo de valor ≤ 12, incluido otro 12. Si luego abate a un 6, su umbral baja a ≤ 6; una Reina (12) ya no podrá ser atacada con ese 5♦.</li>
+      </ul>
+
+      <h3>Pociones de Salud ♥</h3>
+      <ul>
+        <li>Sumas su valor a tu Salud sin superar 20 y la descartas.</li>
+        <li>Solo puedes beber <strong>una poción por turno</strong>: si tomas una segunda en el mismo turno, se descarta sin efecto.</li>
+        <li>Beber una poción cuenta como usarla aunque tu Salud ya esté en 20.</li>
+      </ul>
+
+      <h3>Fin de la partida y puntuación</h3>
+      <ul>
+        <li><strong>Si tu Salud llega a 0 pierdes.</strong> Suma los valores de todos los monstruos que queden en la Mazmorra y en la Habitación y réstalos a tu Salud final (0). Esa cifra negativa es tu puntuación. El monstruo que te mata no cuenta (ya está descartado).</li>
+        <li><strong>Si recorres toda la Mazmorra ganas.</strong> Tu puntuación es tu Salud restante. Además, si terminas con <strong>20 de Salud</strong> y la última carta que resolviste fue una <strong>poción de salud</strong>, sumas el valor de esa poción. La puntuación máxima es <strong>30</strong> (20 + 10♥).</li>
+      </ul>
+      <p class="rules-note"><strong>Notas de esta versión web:</strong> la Salud se detiene en 0 al morir (sin daño extra negativo); al morir cuentan los monstruos que queden tanto en la Mazmorra como en la Habitación; el umbral de las armas es «menor o igual», tal como indica el reglamento original; la Habitación final incompleta se resuelve por completo y no se puede evitar.</p>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn btn-ink" id="rulesClose" type="button">Entendido, volver al juego</button>
+    </div>
+  </dialog>
+
+  <!-- Descartes -->
+  <dialog class="dialog discard-dialog" id="discardDialog" aria-labelledby="discardTitle">
+    <div class="dialog-top">
+      <span class="dialog-kicker">Montón de descartes</span>
+      <h2 id="discardTitle" tabindex="-1">Cartas descartadas</h2>
+      <p class="dialog-lead" id="discardSummary"></p>
+    </div>
+    <div class="discard-list" id="discardList"></div>
+    <div class="dialog-actions">
+      <button class="btn" id="discardClose" type="button">Cerrar</button>
+    </div>
+  </dialog>
+
+  <!-- Confirmar nueva partida -->
+  <dialog class="dialog confirm-dialog" id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmLead">
+    <div class="dialog-top">
+      <span class="dialog-kicker">Nueva partida</span>
+      <h2 id="confirmTitle">¿Empezar de cero?</h2>
+      <p class="dialog-lead" id="confirmLead">Perderás el progreso de la partida actual.</p>
+    </div>
+    <div class="dialog-actions dialog-actions--split">
+      <button class="btn btn-primary" id="confirmYes" type="button">Sí, nueva partida</button>
+      <button class="btn" id="confirmNo" type="button">Seguir jugando</button>
+    </div>
+  </dialog>
+
+  <!-- Fin de partida -->
+  <dialog class="dialog end-dialog" id="endDialog" aria-labelledby="endTitle">
+    <div class="dialog-top">
+      <span class="dialog-kicker" id="endKicker">Fin de la partida</span>
+      <h2 id="endTitle" tabindex="-1"></h2>
+      <p class="dialog-lead" id="endLead"></p>
+    </div>
+    <div class="score-display">
+      <span class="score-number" id="endScore">0</span>
+      <span class="score-label">puntuación</span>
+      <span class="record-badge" id="recordBadge" hidden>Récord personal</span>
+    </div>
+    <div class="score-breakdown" id="endBreakdown"></div>
+    <dl class="end-stats" id="endStats"></dl>
+    <div class="dialog-actions dialog-actions--split">
+      <button class="btn btn-primary" id="playAgainBtn" type="button">Jugar otra vez</button>
+      <button class="btn" id="endCloseBtn" type="button">Ver el tablero</button>
+    </div>
+  </dialog>
+</body>
+</html>
