@@ -4,6 +4,8 @@ Juego de cartas roguelike para un solo jugador, creado originalmente por **Zach 
 
 No tiene dependencias externas ni necesita conexión a internet: son HTML, CSS y JavaScript «a pelo».
 
+**Demo en producción:** <https://scoundrel-nine.vercel.app/>
+
 ## Cómo abrirla
 
 - **Más fácil:** abre `index.html` en el navegador (doble clic).
