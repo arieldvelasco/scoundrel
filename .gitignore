@@ -6,3 +6,6 @@ desktop.ini
 # Dependencias y artefactos
 node_modules/
 *.log
+
+# Despliegue local de Vercel
+.vercel
