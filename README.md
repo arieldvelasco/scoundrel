@@ -10,7 +10,7 @@ No tiene dependencias externas ni necesita conexión a internet: son HTML, CSS y
 - **Con servidor local** (recomendado si quieres servirla en red o usarla como origen estable para guardar la partida):
 
   ```bash
-  cd scoundrel-web
+  cd scoundrel
   python3 -m http.server 8765
   # abre http://localhost:8765/
   ```
@@ -47,7 +47,7 @@ El reglamento original deja algunos extremos abiertos; esta versión decide así
 ## Estructura
 
 ```
-scoundrel-web/
+scoundrel/
 ├── index.html            Página única (marcado, diálogos y reglas)
 ├── css/styles.css        Estilos y diseño adaptable
 ├── js/engine.js          Motor de reglas puro y serializable (sin DOM)
